@@ -22,9 +22,24 @@ export async function SiteHeader() {
     <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/85 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/85">
       <div className="mx-auto flex w-full max-w-7xl items-center gap-6 px-6 py-3">
         <Link href="/" className="group flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-900 text-sm font-bold text-white transition-transform group-hover:scale-105 dark:bg-zinc-100 dark:text-zinc-900">
-            F
-          </span>
+          <svg
+            viewBox="0 0 32 32"
+            aria-hidden="true"
+            className="h-8 w-8 shrink-0 transition-transform group-hover:scale-105"
+          >
+            <clipPath id="free-nyc-logo-clip">
+              <circle cx="16" cy="16" r="16" />
+            </clipPath>
+            <circle cx="16" cy="16" r="16" className="fill-zinc-900 dark:fill-zinc-100" />
+            <g clipPath="url(#free-nyc-logo-clip)" className="fill-white dark:fill-zinc-900">
+              <rect x="3" y="19" width="4" height="14" />
+              <rect x="8" y="15" width="3.5" height="18" />
+              <path d="M12.5 33V12.5h1V10.5h1V8.5h.8L15.5 4l.2 4.5h.8v2h1v2h1V33z" />
+              <rect x="19.5" y="14" width="3.5" height="19" />
+              <rect x="24" y="18" width="5" height="15" />
+            </g>
+            <circle cx="24" cy="8.5" r="1.8" className="fill-yellow-400" />
+          </svg>
           <span className="hidden text-base font-semibold tracking-tight text-zinc-900 sm:inline dark:text-zinc-50">
             Free NYC
           </span>
