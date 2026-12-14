@@ -1,8 +1,21 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { activityIcon } from "@/lib/explore-constants";
+import { parseTransit } from "@/lib/transit";
 
-// Illustrative cards for the hero; real suggestions live on /explore.
-const PREVIEW = [
+export const dynamic = "force-dynamic";
+
+type PreviewCard = {
+  icon: string;
+  title: string;
+  neighborhood: string;
+  transit: string;
+  score: number;
+};
+
+// Shown only if the top-voted suggestions can't be loaded (for example before
+// supabase/top-suggestions.sql has been run).
+const FALLBACK_PREVIEW: PreviewCard[] = [
   {
     icon: "🌳",
     title: "Walk the Little Island piers",
@@ -31,6 +44,30 @@ export default async function Home() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  const { data: top } = await supabase.rpc("top_suggestions", { max_count: 3 });
+  const preview: PreviewCard[] =
+    top && top.length > 0
+      ? top.map(
+          (s: {
+            title: string;
+            activity_type: string | null;
+            neighborhood: string | null;
+            transit_directions: string | null;
+            score: number;
+          }) => {
+            const { steps } = parseTransit(s.transit_directions ?? "");
+            const ride = steps.find((step) => step.kind === "subway" || step.kind === "bus" || step.kind === "ferry");
+            return {
+              icon: activityIcon(s.activity_type),
+              title: s.title,
+              neighborhood: s.neighborhood ?? "",
+              transit: (ride ?? steps[0])?.text ?? "",
+              score: Number(s.score),
+            };
+          }
+        )
+      : FALLBACK_PREVIEW;
 
   return (
     <main className="flex flex-1 flex-col">
@@ -73,7 +110,7 @@ export default async function Home() {
 
           <div aria-hidden className="relative hidden lg:block">
             <div className="flex flex-col gap-4">
-              {PREVIEW.map((card, i) => (
+              {preview.map((card, i) => (
                 <div
                   key={card.title}
                   className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
@@ -87,7 +124,9 @@ export default async function Home() {
                     <p className="mt-1 text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                       {card.neighborhood}
                     </p>
-                    <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">🚇 {card.transit}</p>
+                    {card.transit && (
+                      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">🚇 {card.transit}</p>
+                    )}
                   </div>
                   <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                     ▲ {card.score}
