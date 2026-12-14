@@ -3,21 +3,16 @@ import { createClient } from "@/lib/supabase/server";
 import { activityIcon } from "@/lib/explore-constants";
 import { parseTransit } from "@/lib/transit";
 import { dedupeSuggestions } from "@/lib/dedupe";
+import { HomePreviewCards, type HomePreviewCard } from "@/components/home-preview-cards";
 
 export const dynamic = "force-dynamic";
 
-type PreviewCard = {
-  icon: string;
-  title: string;
-  neighborhood: string;
-  transit: string;
-  score: number;
-};
-
 // Shown only if the top-voted suggestions can't be loaded (for example before
 // supabase/top-suggestions.sql has been run).
-const FALLBACK_PREVIEW: PreviewCard[] = [
+const FALLBACK_PREVIEW: HomePreviewCard[] = [
   {
+    id: null,
+    myVote: 0,
     icon: "🌳",
     title: "Walk the Little Island piers",
     neighborhood: "Chelsea",
@@ -25,6 +20,8 @@ const FALLBACK_PREVIEW: PreviewCard[] = [
     score: 24,
   },
   {
+    id: null,
+    myVote: 0,
     icon: "🎨",
     title: "Free evening hours at a museum",
     neighborhood: "Upper East Side",
@@ -32,6 +29,8 @@ const FALLBACK_PREVIEW: PreviewCard[] = [
     score: 18,
   },
   {
+    id: null,
+    myVote: 0,
     icon: "📸",
     title: "Sunset from the Brooklyn Bridge",
     neighborhood: "DUMBO",
@@ -59,12 +58,28 @@ export default async function Home() {
       score: number;
     }[]).map((s) => ({ ...s, score: Number(s.score) }))
   ).slice(0, 3);
-  const preview: PreviewCard[] =
+
+  const myVotes = new Map<number, number>();
+  if (user && top.length > 0) {
+    const { data: votes } = await supabase
+      .from("votes")
+      .select("suggestion_id, value")
+      .eq("user_id", user.id)
+      .in(
+        "suggestion_id",
+        top.map((s) => s.id)
+      );
+    for (const vote of votes ?? []) myVotes.set(vote.suggestion_id, vote.value);
+  }
+
+  const preview: HomePreviewCard[] =
     top.length > 0
       ? top.map((s) => {
             const { steps } = parseTransit(s.transit_directions ?? "");
             const ride = steps.find((step) => step.kind === "subway" || step.kind === "bus" || step.kind === "ferry");
             return {
+              id: s.id,
+              myVote: myVotes.get(s.id) ?? 0,
               icon: activityIcon(s.activity_type),
               title: s.title,
               neighborhood: s.neighborhood ?? "",
@@ -113,33 +128,7 @@ export default async function Home() {
             </div>
           </div>
 
-          <div aria-hidden className="relative hidden lg:block">
-            <div className="flex flex-col gap-4">
-              {preview.map((card, i) => (
-                <div
-                  key={card.title}
-                  className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
-                  style={{ marginLeft: `${i * 2}rem`, marginRight: `${(2 - i) * 2}rem` }}
-                >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-xl dark:bg-zinc-800">
-                    {card.icon}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-zinc-900 dark:text-zinc-50">{card.title}</p>
-                    <p className="mt-1 text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                      {card.neighborhood}
-                    </p>
-                    {card.transit && (
-                      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">🚇 {card.transit}</p>
-                    )}
-                  </div>
-                  <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                    ▲ {card.score}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
+          <HomePreviewCards cards={preview} signedIn={!!user} />
         </div>
       </section>
 

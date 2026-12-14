@@ -8,6 +8,7 @@ import { withoutAlternatives } from "@/lib/transit";
 import { SuggestionDetail } from "@/components/suggestion-detail";
 import { VoteControl } from "@/components/vote-control";
 import { SaveButton } from "@/components/save-button";
+import { castVote } from "@/lib/votes";
 
 // Cut text at a word boundary so the card can show a "Read more" link.
 function preview(text: string, maxLength: number) {
@@ -53,34 +54,10 @@ export function SuggestionFeed({
   const openItem = items.find((i) => i.id === openId) ?? null;
 
   const handleVote = async (suggestionId: number, value: 1 | -1) => {
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
-
     const item = items.find((i) => i.id === suggestionId);
-    const alreadyVotedThisWay = item?.myVote === value;
-
-    if (alreadyVotedThisWay) {
-      // Clicking the same vote again removes it (toggle off).
-      await supabase
-        .from("votes")
-        .delete()
-        .eq("suggestion_id", suggestionId)
-        .eq("user_id", user.id);
-    } else {
-      await supabase.from("votes").upsert(
-        {
-          suggestion_id: suggestionId,
-          user_id: user.id,
-          value,
-        },
-        { onConflict: "suggestion_id,user_id" }
-      );
+    if (await castVote(suggestionId, value, item?.myVote ?? 0)) {
+      router.refresh();
     }
-
-    router.refresh();
   };
 
   const handleSave = async (suggestionId: number) => {
