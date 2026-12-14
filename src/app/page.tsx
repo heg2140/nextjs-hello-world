@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { activityIcon } from "@/lib/explore-constants";
 import { parseTransit } from "@/lib/transit";
+import { dedupeSuggestions } from "@/lib/dedupe";
 
 export const dynamic = "force-dynamic";
 
@@ -45,17 +46,22 @@ export default async function Home() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: top } = await supabase.rpc("top_suggestions", { max_count: 3 });
+  // Ask for extra rows so the top 3 are still distinct after removing copies
+  // of the same place.
+  const { data: topRows } = await supabase.rpc("top_suggestions", { max_count: 10 });
+  const top = dedupeSuggestions(
+    ((topRows ?? []) as {
+      id: number;
+      title: string;
+      activity_type: string | null;
+      neighborhood: string | null;
+      transit_directions: string | null;
+      score: number;
+    }[]).map((s) => ({ ...s, score: Number(s.score) }))
+  ).slice(0, 3);
   const preview: PreviewCard[] =
-    top && top.length > 0
-      ? top.map(
-          (s: {
-            title: string;
-            activity_type: string | null;
-            neighborhood: string | null;
-            transit_directions: string | null;
-            score: number;
-          }) => {
+    top.length > 0
+      ? top.map((s) => {
             const { steps } = parseTransit(s.transit_directions ?? "");
             const ride = steps.find((step) => step.kind === "subway" || step.kind === "bus" || step.kind === "ferry");
             return {
@@ -63,10 +69,9 @@ export default async function Home() {
               title: s.title,
               neighborhood: s.neighborhood ?? "",
               transit: (ride ?? steps[0])?.text ?? "",
-              score: Number(s.score),
+              score: s.score,
             };
-          }
-        )
+          })
       : FALLBACK_PREVIEW;
 
   return (

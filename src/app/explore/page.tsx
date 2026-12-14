@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { SuggestionFeed } from "@/components/suggestion-feed";
 import { PageHeader } from "@/components/page-header";
 import { loadSavedIds } from "@/lib/saved";
+import { dedupeSuggestions } from "@/lib/dedupe";
 import {
   ACTIVITY_TYPES,
   NEAR_COLUMBIA_LABEL,
@@ -50,12 +51,15 @@ export default async function ExplorePage() {
     votesBySuggestion.set(vote.suggestion_id, entry);
   }
 
-  const allItems = (suggestions ?? []).map((s) => ({
-    ...s,
-    score: votesBySuggestion.get(s.id)?.score ?? 0,
-    myVote: votesBySuggestion.get(s.id)?.myVote ?? 0,
-    isSaved: savedIds.has(s.id),
-  }));
+  // The same place often gets generated many times; list each one once.
+  const allItems = dedupeSuggestions(
+    (suggestions ?? []).map((s) => ({
+      ...s,
+      score: votesBySuggestion.get(s.id)?.score ?? 0,
+      myVote: votesBySuggestion.get(s.id)?.myVote ?? 0,
+      isSaved: savedIds.has(s.id),
+    }))
+  );
 
   const byCategory = new Map<string, typeof allItems>();
   for (const item of allItems) {
