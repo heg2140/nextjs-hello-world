@@ -99,7 +99,7 @@ export default async function NewSearchPage({
   return (
     <main className="flex flex-1 flex-col">
       <PageHeader
-        back={{ href: "/explore", label: "Back to Explore" }}
+        back={{ href: "/explore", label: "Explore" }}
         title="Find something free to do"
         description="Tell it where you are, and it'll generate a few free, transit-reachable ideas."
       />
